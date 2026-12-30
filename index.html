@@ -2,22 +2,184 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111f46">
-  <meta name="description" content="Secret Education Finance & Management System">
-  <title>Secret Education | Finance & Management</title>
+  <meta name="description" content="Secret Education Finance and Management System">
+  <title>Secret Education | Finance &amp; Management</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/c
+
+  <link rel="stylesheet" href="./styles.css" id="application-stylesheet">
+  <style>
+    :root { color-scheme: light; font-family: "DM Sans",ss2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"> Arial, sans-serif; background: #f5f7fb; color: #17213d; }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    .startup-screen, .startup-error { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f5f7fb; }
+    .startup-card { width: min(100%, 620px); padding: 30px; border: 1px solid #e5e9f1; border-radius: 18px; background: #fff; box-shadow: 0 14px 42px rgba(20, 37, 76, .08); text-align: center; }
+    .startup-logo { display: block; width: 104px; height: 104px; margin: 0 auto 16px; object-fit: contain; }
+    .startup-title { margin: 0; color: #14234b; font: 800 21px Manrope, Arial, sans-serif; }
+    .startup-message { margin: 10px 0 0; color: #67738b; font-size: 13px; line-height: 1.7; }
+    .startup-error .startup-card { text-align: left; }
+    .startup-error h1 { margin: 0 0 12px; color: #ad303a; font: 800 20px Manrope, Arial, sans-serif; }
+    .startup-error p { color: #56627a; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+    .startup-error pre { max-height: 210px; overflow: auto; padding: 12px; border-radius: 9px; background: #f2f4f8; color: #35415a; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+    .startup-button { margin-top: 8px; padding: 11px 16px; border: 0; border-radius: 9px; background: #244bd7; color: white; font-weight: 700; cursor: pointer; }
+    .startup-spinner { width: 24px; height: 24px; margin: 18px auto 0; border: 3px solid #e6eaf4; border-top-color: #244bd7; border-radius: 50%; animation: startup-spin .8s linear infinite; }
+    @keyframes startup-spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
-  <div id="app-root">
-    <section class="boot-screen"><img src="assets/secret-education-logo.webp" alt="Secret Education"><p>Loading finance workspace…</p></section>
-  </div>
+  <main id="app-root">
+    <section class="startup-screen" aria-live="polite">
+      <div class="startup-card">
+        <img class="startup-logo" src="./secret-education-logo.webp" alt="Secret Education logo" onerror="this.hidden=true">
+        <h1 class="startup-title">SECRET EDUCATION</h1>
+        <p class="startup-message" id="startup-message">Starting Finance &amp; Management workspace…</p>
+        <div class="startup-spinner" aria-hidden="true"></div>
+      </div>
+    </section>
+  </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/app.js"></script>
+
+  <script type="module">
+    const root = document.getElementById('app-root');
+    const startupMessage = document.getElementById('startup-message');
+    let hasStarted = false;
+    let timeoutId;
+
+    // All application files are expected in the repository root:
+    // index.html, app.js, auth.js, config.js, styles.css, and the other modules.
+    window.SE_ASSET_BASE = './';
+
+    function showStartupError(title, message, details = '') {
+      if (hasStarted && !root.querySelector('.startup-screen')) return;
+      clearTimeout(timeoutId);
+      root.innerHTML = `
+        <section class="startup-error">
+          <div class="startup-card">
+            <h1>${escapeHtml(title)}</h1>
+            <p>${escapeHtml(message)}</p>
+            ${details ? `<pre>${escapeHtml(details)}</pre>` : ''}
+            <button class="startup-button" type="button" onclick="window.location.reload()">Reload website</button>
+          </div>
+        </section>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    function loadScript(url, label) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = url;
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error(`${label} could not be downloaded from ${url}. Check the internet connection or CDN availability.`));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function verifyRootFiles() {
+      const requiredFiles = [
+        'app.js', 'auth.js', 'charts.js', 'config.js',
+        'db.js', 'financeMath.js', 'supabase.js', 'utils.js',
+        'styles.css', 'secret-education-logo.webp'
+      ];
+
+      const results = await Promise.all(requiredFiles.map(async file => {
+        try {
+          const response = await fetch(`./${file}`, { method: 'GET', cache: 'no-store' });
+          return { file, ok: response.ok, status: response.status };
+        } catch (error) {
+          return { file, ok: false, status: error.message };
+        }
+      }));
+
+      const missing = results.filter(result => !result.ok);
+      if (missing.length) {
+        throw new Error('The following files are missing from the GitHub repository root:\n' +
+          missing.map(item => `${item.file} — ${item.status}`).join('\n') +
+          '\n\nUpload these files beside index.html (not inside an extra folder).');
+      }
+    }
+
+    async function startApplication() {
+      try {
+        startupMessage.textContent = 'Checking website files…';
+        await verifyRootFiles();
+
+        startupMessage.textContent = 'Loading secure services…';
+        await Promise.all([
+          loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', 'Supabase client'),
+          loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js', 'Chart.js')
+        ]);
+
+        if (!window.supabase?.createClient) {
+          throw new Error('Supabase client loaded, but window.supabase.createClient is unavailable.');
+        }
+        if (!window.Chart) {
+          throw new Error('Chart.js loaded, but the Chart global is unavailable.');
+        }
+
+        startupMessage.textContent = 'Opening Secret Education workspace…';
+        await import('./app.js');
+        hasStarted = true;
+        clearTimeout(timeoutId);
+      } catch (error) {
+        showStartupError(
+          'Secret Education could not start',
+          'The startup process found a missing file or a JavaScript service error. The details below identify what needs to be fixed.',
+          error?.stack || error?.message || String(error)
+        );
+      }
+    }
+
+    window.addEventListener('error', event => {
+      if (event.error && !hasStarted) {
+        showStartupError('A website script error occurred', 'The application stopped before it could open.', event.error.stack || event.error.message);
+      }
+    });
+
+    window.addEventListener('unhandledrejection', event => {
+      if (!hasStarted) {
+        showStartupError('A website startup request failed', 'A required application request was rejected.', event.reason?.stack || event.reason?.message || String(event.reason));
+      }
+    });
+
+    timeoutId = setTimeout(() => {
+      if (!hasStarted && root.querySelector('.startup-screen')) {
+        showStartupError('Website startup timed out', 'The app did not finish loading. Check that GitHub Pages has published your latest commit, then reload.', 'Startup did not complete within 25 seconds.');
+      }
+    }, 25000);
+
+    startApplication();
+  </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
