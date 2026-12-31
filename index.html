@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"> <script>
+  document.documentElement.classList.add('auth-pending');
+</script>
+<style>
+  html.auth-pending body {
+    visibility: hidden;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <meta name="theme-color" content="#101d43">
 <title>Secret Education | Finance & Management</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,8 +52,14 @@
 <main class="main">
  <header class="topbar">
   <div class="top-left"><button class="icon-btn menu-toggle" id="menuToggle">☰</button><div><h1 id="topTitle">Dashboard</h1><div class="sub">Institute financial overview</div></div></div>
-  <div class="top-actions"><div class="date-chip" id="todayDate"></div><button class="icon-btn" title="Quick add" id="quickAdd">＋</button><div class="avatar">SE</div></div>
- </header>
+  <div class="top-actions">
+  <div class="date-chip" id="todayDate"></div>
+  <button class="icon-btn" title="Quick add" id="quickAdd">＋</button>
+  <div class="avatar">SE</div>
+  <button class="btn btn-danger btn-sm" id="logoutButton" type="button">
+    Logout
+  </button>
+</div> </header>
  <div class="content" id="view"></div>
 </main>
 </div>
@@ -197,6 +211,40 @@ $('#menuToggle').onclick=()=>{$('#sidebar').classList.toggle('open');$('#mobileO
 $('#quickAdd').onclick=()=>{let choices=['student','payment','expense','staff'];let choice=prompt('Quick add: type student, payment, expense or staff');if(choices.includes((choice||'').toLowerCase()))openModal(choice.toLowerCase())};
 function exportReportFromButton(){} 
 setLogo();setDate();render();
+</script>
+ <script type="module">
+  import { getSession, signOut } from './auth.js';
+
+  const loginUrl = new URL('./login.html', window.location.href).href;
+  const logoutButton = document.getElementById('logoutButton');
+
+  logoutButton.addEventListener('click', async () => {
+    logoutButton.disabled = true;
+    logoutButton.textContent = 'Signing out...';
+
+    try {
+      await signOut();
+      window.location.replace(loginUrl);
+    } catch (error) {
+      console.error('Logout error:', error);
+      alert('Unable to log out. Please try again.');
+      logoutButton.disabled = false;
+      logoutButton.textContent = 'Logout';
+    }
+  });
+
+  try {
+    const session = await getSession();
+
+    if (!session) {
+      window.location.replace(loginUrl);
+    } else {
+      document.documentElement.classList.remove('auth-pending');
+    }
+  } catch (error) {
+    console.error('Authentication error:', error);
+    window.location.replace(loginUrl);
+  }
 </script>
 </body>
 </html>
