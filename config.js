@@ -2,8 +2,8 @@
 // The URL and publishable/anon key are intended for browser use; RLS protects all data.
 // NEVER put a service_role key in this file or in any frontend code.
 export const APP_CONFIG = {
-  supabaseUrl: 'https://YOUR_PROJECT_REF.supabase.co',
-  supabaseAnonKey: 'YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY',
+  supabaseUrl: 'https://yawrffamsiarahpigpuf.supabase.co',
+  supabaseAnonKey: 'sb_publishable_U6xFFUPV9vto6yPuOzrr7Q_VMknzMX0',
   appName: 'Secret Education Finance & Management',
   pageSize: 25,
   defaultCurrency: 'NPR'
