@@ -6,6 +6,7 @@ const root = document.getElementById('view');
 
 let loadRequest = 0;
 let savingStudent = false;
+let courseRequest = 0;
 
 const number = (value) => Number(value || 0);
 
@@ -23,11 +24,11 @@ const formatNumber = (value) =>
 
 function localToday() {
   const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
 }
 
 function formatDate(value) {
@@ -115,11 +116,37 @@ async function getOrganizationId(client) {
   return organizationId;
 }
 
+async function fetchCourses() {
+  const client = await getAuthenticatedClient();
+  const organizationId = await getOrganizationId(client);
+
+  const { data, error } = await client
+    .from('courses')
+    .select(`
+      id,
+      code,
+      name,
+      category,
+      duration_months,
+      default_fee,
+      is_active
+    `)
+    .eq('organization_id', organizationId)
+    .eq('is_active', true)
+    .order('name', { ascending: true });
+
+  if (error) {
+    throw new Error(
+      `Unable to load courses: ${error.message}`
+    );
+  }
+
+  return data || [];
+}
+
 async function fetchStudents() {
   const client = await getAuthenticatedClient();
-
-  const organizationId =
-    await getOrganizationId(client);
+  const organizationId = await getOrganizationId(client);
 
   const { data, error } = await client
     .from('students')
@@ -155,8 +182,7 @@ async function fetchStudents() {
 }
 
 function studentStatus(status) {
-  const value = String(status || 'unknown')
-    .toLowerCase();
+  const value = String(status || 'unknown').toLowerCase();
 
   const labels = {
     active: 'Active',
@@ -193,7 +219,6 @@ function renderStudentRows(students) {
 
     return `
       <tr data-search="${escapeHtml(searchText)}">
-
         <td>
           <div class="person">
             <div class="person-avatar">
@@ -207,40 +232,23 @@ function renderStudentRows(students) {
                   .toUpperCase()
               )}
             </div>
-
             <div>
-              <strong>
-                ${escapeHtml(student.full_name)}
-              </strong>
-              <small>
-                ${escapeHtml(student.email || 'No email')}
-              </small>
+              <strong>${escapeHtml(student.full_name)}</strong>
+              <small>${escapeHtml(student.email || 'No email')}</small>
             </div>
           </div>
         </td>
 
-        <td>
-          <strong>${escapeHtml(student.student_code)}</strong>
-        </td>
-
-        <td>
-          ${escapeHtml(student.phone || '—')}
-        </td>
-
-        <td>
-          ${escapeHtml(student.guardian_name || '—')}
-        </td>
-
-        <td>
-          ${formatDate(student.admission_date)}
-        </td>
+        <td><strong>${escapeHtml(student.student_code)}</strong></td>
+        <td>${escapeHtml(student.phone || '—')}</td>
+        <td>${escapeHtml(student.guardian_name || '—')}</td>
+        <td>${formatDate(student.admission_date)}</td>
 
         <td>
           <span class="status ${status.className}">
             ${status.label}
           </span>
         </td>
-
       </tr>
     `;
   }).join('');
@@ -256,30 +264,21 @@ function renderStudentsPage(students) {
 
   root.innerHTML = `
     <div class="page">
-
       <div class="page-head">
         <div>
-          <div class="eyebrow">
-            Secret Education / Students
-          </div>
-
+          <div class="eyebrow">Secret Education / Students</div>
           <h2>Student Management</h2>
-
-          <p>
-            Student records loaded directly from Supabase.
-          </p>
+          <p>Student records loaded directly from Supabase.</p>
         </div>
 
         <div class="filter-row">
-          <button
-            class="btn btn-light"
+          <button class="btn btn-light"
             type="button"
             data-students-refresh>
             ↻ Refresh
           </button>
 
-          <button
-            class="btn btn-primary"
+          <button class="btn btn-primary"
             type="button"
             onclick="openModal('student')">
             ＋ Add student
@@ -288,13 +287,11 @@ function renderStudentsPage(students) {
       </div>
 
       <div class="notice">
-        Live student directory · Organization-scoped database
-        records. Student creation uses the secure
-        admit_student() database function.
+        Live student directory · Course enrolment and fee
+        invoicing use the secured admit_student() database function.
       </div>
 
       <div class="grid section-stats">
-
         <div class="mini-stat">
           <small>Total students</small>
           <strong>${formatNumber(students.length)}</strong>
@@ -309,11 +306,9 @@ function renderStudentsPage(students) {
           <small>Other statuses</small>
           <strong>${formatNumber(otherCount)}</strong>
         </div>
-
       </div>
 
       <div class="toolbar">
-
         <div class="search">
           <input
             id="tableSearch"
@@ -321,25 +316,17 @@ function renderStudentsPage(students) {
             placeholder="Search student name, code or phone"
             oninput="filterTable()">
         </div>
-
       </div>
 
       <section class="panel table-panel">
-
         <div class="panel-head">
           <div>
-            <div class="panel-title">
-              Student Directory
-            </div>
-
+            <div class="panel-title">Student Directory</div>
             <div class="panel-sub">
               Live records from the Supabase students table.
             </div>
           </div>
-
-          <span class="panel-sub">
-            ${students.length} records
-          </span>
+          <span class="panel-sub">${students.length} records</span>
         </div>
 
         ${
@@ -347,7 +334,6 @@ function renderStudentsPage(students) {
             ? `
               <div class="table-wrap">
                 <table>
-
                   <thead>
                     <tr>
                       <th>Student</th>
@@ -358,27 +344,18 @@ function renderStudentsPage(students) {
                       <th>Status</th>
                     </tr>
                   </thead>
-
                   <tbody id="tableBody">
                     ${renderStudentRows(students)}
                   </tbody>
-
                 </table>
               </div>
             `
             : `
               <div class="empty-state">
                 <div class="big">♙</div>
-
                 <strong>No students found</strong>
-
-                <p>
-                  Add your first student to begin
-                  managing student records.
-                </p>
-
-                <button
-                  class="btn btn-primary"
+                <p>Add your first student to begin managing student records.</p>
+                <button class="btn btn-primary"
                   type="button"
                   onclick="openModal('student')">
                   ＋ Add first student
@@ -386,9 +363,7 @@ function renderStudentsPage(students) {
               </div>
             `
         }
-
       </section>
-
     </div>
   `;
 }
@@ -406,35 +381,23 @@ function renderLoading() {
 function renderError(error) {
   root.innerHTML = `
     <div class="page">
-
       <div class="page-head">
         <div>
-          <div class="eyebrow">
-            Secret Education / Students
-          </div>
-
+          <div class="eyebrow">Secret Education / Students</div>
           <h2>Student records unavailable</h2>
-
-          <p>
-            Unable to retrieve student records from Supabase.
-          </p>
+          <p>Unable to retrieve student records from Supabase.</p>
         </div>
 
-        <button
-          class="btn btn-primary"
+        <button class="btn btn-primary"
           type="button"
           data-students-refresh>
           ↻ Try again
         </button>
-
       </div>
 
       <div class="notice" role="alert">
-        ${escapeHtml(
-          error?.message || 'Unexpected database error.'
-        )}
+        ${escapeHtml(error?.message || 'Unexpected database error.')}
       </div>
-
     </div>
   `;
 }
@@ -443,7 +406,6 @@ async function loadStudentsPage() {
   if (!isStudentsActive()) return;
 
   const request = ++loadRequest;
-
   renderLoading();
 
   try {
@@ -470,15 +432,11 @@ async function loadStudentsPage() {
   }
 }
 
-/*
- * Configure the existing student modal for
- * profile-only Supabase registration.
- */
-
-function configureStudentModal() {
+async function configureStudentModal() {
   const form = document.getElementById('recordForm');
-
   if (!form) return;
+
+  form.dataset.liveStudentForm = 'true';
 
   const studentCode = form.querySelector(
     'input[name="studentId"]'
@@ -488,11 +446,31 @@ function configureStudentModal() {
     'input[name="name"]'
   );
 
-  if (!studentCode || !fullName) return;
+  const courseSelect = form.querySelector(
+    '[name="courseId"]'
+  );
+
+  const feeInput = form.querySelector(
+    '[name="fee"]'
+  );
+
+  const discountInput = form.querySelector(
+    '[name="discount"]'
+  );
+
+  if (
+    !studentCode ||
+    !fullName ||
+    !courseSelect ||
+    !feeInput ||
+    !discountInput
+  ) {
+    showMessage('The student form fields could not be initialized.');
+    return;
+  }
 
   studentCode.required = true;
   fullName.required = true;
-
   studentCode.placeholder = 'Enter student code';
 
   const codeLabel = studentCode
@@ -503,68 +481,137 @@ function configureStudentModal() {
     codeLabel.textContent = 'Student ID / roll number *';
   }
 
-  /*
-   * Course, batch and fees are hidden because
-   * this integration currently supports profile-only
-   * registration. Academic enrolment will be connected
-   * after the academic database workflow is ready.
-   */
-
-  const unsupportedFields = [
+  const hiddenFields = [
     'course',
-    'courseId',
     'category',
     'batch',
-    'duration',
-    'fee',
-    'discount'
+    'duration'
   ];
 
-  unsupportedFields.forEach((name) => {
-    const control = form.querySelector(
-      `[name="${name}"]`
-    );
-
+  hiddenFields.forEach((name) => {
+    const control = form.querySelector(`[name="${name}"]`);
     if (!control) return;
 
     control.required = false;
     control.disabled = true;
 
     const field = control.closest('.field');
-
-    if (field) {
-      field.hidden = true;
-    }
+    if (field) field.hidden = true;
   });
 
-  let notice = form.querySelector(
-    '[data-student-live-notice]'
-  );
+  const courseField = courseSelect.closest('.field');
+  const feeField = feeInput.closest('.field');
+  const discountField = discountInput.closest('.field');
+
+  if (courseField) courseField.hidden = false;
+  if (feeField) feeField.hidden = false;
+  if (discountField) discountField.hidden = false;
+
+  courseSelect.disabled = true;
+  courseSelect.required = true;
+  feeInput.required = true;
+  feeInput.min = '0';
+  feeInput.step = '0.01';
+  discountInput.min = '0';
+  discountInput.step = '0.01';
+
+  const courseLabel = courseField?.querySelector('label');
+  if (courseLabel) {
+    courseLabel.textContent = 'Course / Programme *';
+  }
+
+  const feeLabel = feeField?.querySelector('label');
+  if (feeLabel) {
+    feeLabel.textContent = 'Course Fee (NPR) *';
+  }
+
+  const discountLabel = discountField?.querySelector('label');
+  if (discountLabel) {
+    discountLabel.textContent = 'Discount (NPR)';
+  }
+
+  const request = ++courseRequest;
+
+  courseSelect.innerHTML =
+    '<option value="">Loading available courses...</option>';
+
+  const modalBody = document.getElementById('modalBody');
+
+  let notice = form.querySelector('[data-student-live-notice]');
 
   if (!notice) {
     notice = document.createElement('div');
     notice.dataset.studentLiveNotice = 'true';
     notice.className = 'notice';
-
-    notice.textContent =
-      'Basic student profile registration is enabled. Course enrolment and fee invoicing will be connected separately.';
-
-    const modalBody = document.getElementById('modalBody');
-
     modalBody?.prepend(notice);
   }
-}
 
-/*
- * Connect the existing openModal() function
- * without replacing the old modal design.
- */
+  notice.textContent =
+    'Select a course to create the student enrolment and fee invoice together.';
+
+  try {
+    const courses = await fetchCourses();
+
+    if (
+      request !== courseRequest ||
+      !form.isConnected
+    ) {
+      return;
+    }
+
+    courseSelect.innerHTML = `
+      <option value="">Select course</option>
+      ${courses.map((course) => `
+        <option
+          value="${escapeHtml(course.id)}"
+          data-fee="${number(course.default_fee)}">
+          ${escapeHtml(course.name)} (${escapeHtml(course.code)})
+        </option>
+      `).join('')}
+    `;
+
+    courseSelect.disabled = false;
+
+    courseSelect.onchange = () => {
+      const selected =
+        courseSelect.options[courseSelect.selectedIndex];
+
+      if (selected?.value) {
+        feeInput.value = selected.dataset.fee || '0';
+      }
+    };
+
+    if (courses.length === 0) {
+      notice.textContent =
+        'No active courses are available. Create an active course before registering a student.';
+      courseSelect.disabled = true;
+    }
+
+  } catch (error) {
+    console.error('Course loading for student form:', error);
+
+    if (request === courseRequest && form.isConnected) {
+      courseSelect.innerHTML =
+        '<option value="">Unable to load courses</option>';
+
+      courseSelect.disabled = true;
+      notice.textContent = error.message;
+      showMessage(error.message);
+    }
+  }
+}
 
 const originalOpenModal = window.openModal;
 
 if (typeof originalOpenModal === 'function') {
   window.openModal = function (type, ...args) {
     const result = originalOpenModal.call(this, type, ...args);
+
+    const form = document.getElementById('recordForm');
+
+    if (form) {
+      form.dataset.liveStudentForm = 'false';
+    }
 
     if (type === 'student') {
       configureStudentModal();
@@ -573,12 +620,6 @@ if (typeof originalOpenModal === 'function') {
     return result;
   };
 }
-
-/*
- * Save students through the existing SECURITY DEFINER
- * database function. Never write student records
- * into Local Storage from this module.
- */
 
 async function saveStudent(form) {
   if (savingStudent) return;
@@ -593,21 +634,45 @@ async function saveStudent(form) {
     formData.get('name') || ''
   ).trim();
 
-  if (!studentCode) {
-    showMessage('Enter a student code or roll number.');
+  const courseId = String(
+    formData.get('courseId') || ''
+  ).trim();
+
+  const fee = Number(
+    formData.get('fee') || 0
+  );
+
+  const discount = Number(
+    formData.get('discount') || 0
+  );
+
+  if (!studentCode || !fullName) {
+    showMessage('Student code and full name are required.');
     return;
   }
 
-  if (!fullName) {
-    showMessage('Enter the student full name.');
+  if (!courseId) {
+    showMessage('Please select a course.');
+    return;
+  }
+
+  if (!Number.isFinite(fee) || fee < 0) {
+    showMessage('Enter a valid course fee.');
+    return;
+  }
+
+  if (
+    !Number.isFinite(discount) ||
+    discount < 0 ||
+    discount > fee
+  ) {
+    showMessage('Discount must be between zero and the course fee.');
     return;
   }
 
   const admissionDate =
     String(formData.get('admissionDate') || '').trim()
     || localToday();
-
-  const client = await getAuthenticatedClient();
 
   const submitButton = form.querySelector(
     'button[type="submit"]'
@@ -621,35 +686,29 @@ async function saveStudent(form) {
   }
 
   try {
-    const { error } = await client.rpc(
+    const client = await getAuthenticatedClient();
+
+    const { data, error } = await client.rpc(
       'admit_student',
       {
         p_student_code: studentCode,
         p_full_name: fullName,
-
         p_phone:
           String(formData.get('phone') || '').trim() || null,
-
         p_email:
           String(formData.get('email') || '').trim() || null,
-
         p_guardian_name:
           String(formData.get('guardian') || '').trim() || null,
-
         p_guardian_phone:
           String(formData.get('guardianPhone') || '').trim() || null,
-
         p_address:
           String(formData.get('address') || '').trim() || null,
-
         p_admission_date: admissionDate,
-
-        p_course_id: null,
+        p_course_id: courseId,
         p_batch_id: null,
         p_session_id: null,
-
-        p_course_fee: 0,
-        p_discount: 0,
+        p_course_fee: fee,
+        p_discount: discount,
         p_due_date: null
       }
     );
@@ -658,10 +717,13 @@ async function saveStudent(form) {
       throw new Error(error.message);
     }
 
-    /*
-     * Use the existing modal cleanup function
-     * so old modal state is also reset.
-     */
+    const result = Array.isArray(data) ? data[0] : data;
+
+    if (!result?.student_id || !result?.invoice_id) {
+      throw new Error(
+        'Student registration did not return the expected student and invoice IDs.'
+      );
+    }
 
     if (typeof window.closeModal === 'function') {
       window.closeModal();
@@ -674,24 +736,12 @@ async function saveStudent(form) {
     }
 
     showMessage(
-      'Student successfully registered in Supabase.'
+      'Student enrolled and fee invoice successfully created.'
     );
-
-    /*
-     * Refresh the live Student Directory when
-     * the current page is Students.
-     */
 
     if (isStudentsActive()) {
       await loadStudentsPage();
-    }
-
-    /*
-     * Refresh the existing live Dashboard when
-     * registration was initiated from Dashboard.
-     */
-
-    else if (isDashboardActive()) {
+    } else if (isDashboardActive()) {
       document.querySelector(
         '#mainNav button[data-page="dashboard"]'
       )?.click();
@@ -714,11 +764,6 @@ async function saveStudent(form) {
   }
 }
 
-/*
- * Capture submit before the legacy Local Storage
- * submit listener receives the event.
- */
-
 document.addEventListener(
   'submit',
   async (event) => {
@@ -726,8 +771,7 @@ document.addEventListener(
 
     if (
       form?.id !== 'recordForm' ||
-      !form.querySelector('input[name="studentId"]') ||
-      !form.querySelector('input[name="name"]')
+      form.dataset.liveStudentForm !== 'true'
     ) {
       return;
     }
@@ -735,20 +779,10 @@ document.addEventListener(
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    try {
-      await saveStudent(form);
-    } catch (error) {
-      console.error('Student form error:', error);
-      showMessage(error.message);
-    }
+    await saveStudent(form);
   },
   true
 );
-
-/*
- * Load the live directory after the existing
- * navigation handler renders the Students page.
- */
 
 document.addEventListener('click', (event) => {
   const navButton = event.target.closest(
@@ -763,11 +797,6 @@ document.addEventListener('click', (event) => {
     loadStudentsPage();
   }
 });
-
-/*
- * Protect the legacy page if Students was already
- * selected when this module initializes.
- */
 
 if (isStudentsActive()) {
   await loadStudentsPage();
