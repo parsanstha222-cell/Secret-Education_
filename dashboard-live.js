@@ -114,21 +114,45 @@ function panel(title, subtitle, chartId, empty = false) {
 
       ${
         empty
-          ? '<div class="empty-note">No records available for this period.</div>'
-          : `<div class="chart-wrap">
-              <canvas id="${chartId}"
-                aria-label="${escapeHtml(title)}">
-              </canvas>
-            </div>`
+          ? `
+            <div class="empty-note">
+              No transactions recorded yet.
+              This chart will update automatically when real
+              financial records are added.
+            </div>
+          `
+          : ''
       }
+
+      <div class="chart-wrap">
+        <canvas
+          id="${chartId}"
+          aria-label="${escapeHtml(title)}">
+        </canvas>
+      </div>
     </section>
   `;
 }
-
 function drawChart(id, type, labels, datasets, extraOptions = {}) {
   const canvas = document.getElementById(id);
 
-  if (!canvas || !window.Chart) return;
+  if (!canvas || !window.Chart) {
+    console.error(`Chart unavailable: ${id}`);
+    return;
+  }
+
+  const safeLabels =
+    Array.isArray(labels) && labels.length
+      ? labels
+      : ['No data yet'];
+
+  const safeDatasets = datasets.map((dataset) => ({
+    ...dataset,
+    data:
+      Array.isArray(dataset.data) && dataset.data.length
+        ? dataset.data
+        : [0]
+  }));
 
   const isCircular =
     type === 'doughnut' || type === 'pie';
@@ -191,7 +215,10 @@ function drawChart(id, type, labels, datasets, extraOptions = {}) {
     canvas.getContext('2d'),
     {
       type,
-      data: { labels, datasets },
+      data: {
+        labels: safeLabels,
+        datasets: safeDatasets
+      },
       options
     }
   );
